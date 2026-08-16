@@ -1,0 +1,47 @@
+## Ignore Visual Studio temporary files, build results, and user-specific settings.
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Re]leases/
+x64/
+x86/
+[Aa]rm/
+[Aa]rm64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Log]s/
+
+# Visual Studio 2015/2017/2019/2022 cache templates
+.vs/
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Mono auto-generated files
+mono_crash.*
+
+# Windows image analyses
+Thumbs.db
+ehthumbs.db
+
+# Folder config file
+Desktop.ini
+
+# Recycler Folder
+$RECYCLE.BIN/
+
+# Rider
+.idea/
+
+# Local JSON settings/rules that shouldn't be committed if they contain local paths/custom data
+# (optional, but keep default settings in repo if needed)
+okul_ayarlar.json
+kurallar.json
+letter_templates.json

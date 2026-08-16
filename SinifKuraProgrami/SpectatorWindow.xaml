@@ -1,0 +1,73 @@
+<mah:MetroWindow x:Class="SinifKuraProgrami.SpectatorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+        xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+        Title="Kura Ekranı" WindowStyle="None" WindowState="Maximized" Background="#111827">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <!-- Üst: Hoş geldiniz / İstatistikler -->
+        <StackPanel Grid.Row="0" Orientation="Vertical" Margin="0,24,0,0" HorizontalAlignment="Center">
+            <Image x:Name="logoImage" Source="/Assets/logo.png" Width="200" Height="200" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+            <TextBlock x:Name="txtWelcome" Text="Kura Ekranına Hoş Geldiniz" FontSize="75" FontWeight="SemiBold" Foreground="#E5E7EB" TextAlignment="Center"/>
+            <StackPanel x:Name="statsPanel" Orientation="Vertical" Visibility="Collapsed">
+                <TextBlock Text="Kuraya Katılacak" FontSize="44" FontWeight="SemiBold" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center">
+                        <iconPacks:PackIconMaterial Kind="AccountGroup" Width="32" Height="32" Foreground="#22C55E"/>
+                        <TextBlock Text="  Toplam Öğrenci:" Foreground="#22C55E" FontWeight="SemiBold" FontSize="40" Margin="8,0,6,0"/>
+                        <TextBlock x:Name="txtTotal" Text="0" Foreground="White" FontSize="40" FontWeight="Bold"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center">
+                        <iconPacks:PackIconMaterial Kind="HumanMale" Width="32" Height="32" Foreground="#2563EB"/>
+                        <TextBlock Text="  Erkek Öğrenci:" Foreground="#2563EB" FontWeight="SemiBold" FontSize="40" Margin="8,0,6,0"/>
+                        <TextBlock x:Name="txtMale" Text="0" Foreground="White" FontSize="40" FontWeight="Bold"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center">
+                        <iconPacks:PackIconMaterial Kind="HumanFemale" Width="32" Height="32" Foreground="#EC4899"/>
+                        <TextBlock Text="  Kız Öğrenci:" Foreground="#EC4899" FontWeight="SemiBold" FontSize="40" Margin="8,0,6,0"/>
+                        <TextBlock x:Name="txtFemale" Text="0" Foreground="White" FontSize="40" FontWeight="Bold"/>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock x:Name="txtClasses" Text="" Foreground="#CBD5E1" FontSize="28" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+            </StackPanel>
+        </StackPanel>
+        <!-- Canlı yazı + Sınıf özetleri -->
+        <StackPanel x:Name="liveContainer" Grid.Row="1" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="txtLive" Text="" FontSize="72" FontWeight="Bold" Foreground="White" TextWrapping="Wrap" TextAlignment="Center"/>
+            <ItemsControl x:Name="classSummaryList" Visibility="Collapsed" Margin="0,16,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" VerticalContentAlignment="Center" HorizontalContentAlignment="Center">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="24" Foreground="#E5E7EB"/>
+                            <TextBlock Text=" (" FontSize="24" Foreground="#E5E7EB"/>
+                            <TextBlock Text="{Binding TeacherName}" FontSize="24" Foreground="#10B981" FontStyle="Italic"/>
+                            <TextBlock Text=") - " FontSize="24" Foreground="#E5E7EB"/>
+                            <TextBlock Text="Erkek: " FontSize="24" Foreground="#93C5FD"/>
+                            <TextBlock Text="{Binding MaleCount}" FontSize="24" Foreground="#FFFFFF"/>
+                            <TextBlock Text=", Kız: " FontSize="24" Foreground="#F9A8D4"/>
+                            <TextBlock Text="{Binding FemaleCount}" FontSize="24" Foreground="#FFFFFF"/>
+                            <TextBlock Text=", Ortalama Ay: " FontSize="24" Foreground="#FCD34D"/>
+                            <TextBlock Text="{Binding AverageAgeMonths, StringFormat=F0}" FontSize="24" Foreground="#FFFFFF"/>
+                            <TextBlock Text=")" FontSize="24" Foreground="#E5E7EB"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <!-- Alt istatistik -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,20">
+            <TextBlock Text="Çekilen: " Foreground="#9CA3AF" FontSize="24" Visibility="Collapsed"/>
+            <TextBlock x:Name="txtDrawn" Text="0" Foreground="White" FontSize="24" Margin="6,0,20,0"/>
+            <TextBlock Text="Kalan: " Foreground="#9CA3AF" FontSize="24" Visibility="Collapsed"/>
+            <TextBlock x:Name="txtRemaining" Text="0" Foreground="White" FontSize="24" Margin="6,0,0,0"/>
+        </StackPanel>
+        <!-- Konfeti katmanı -->
+        <Canvas x:Name="confettiLayerSpectator" IsHitTestVisible="False"/>
+    </Grid>
+</mah:MetroWindow>
+
