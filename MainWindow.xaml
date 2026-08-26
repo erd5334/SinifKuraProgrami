@@ -1,4 +1,4 @@
-﻿<mah:MetroWindow x:Class="SinifKuraProgrami.MainWindow"
+<mah:MetroWindow x:Class="SinifKuraProgrami.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -90,11 +90,16 @@
 
             <!-- Logo + Excel veri alma -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-             
                 <Button Style="{StaticResource SidebarButtonStyle}" x:Name="btnImport" Background="#10B981" Click="OnImportExcelClick">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <iconPacks:PackIconMaterial Kind="FileExcel" Width="20" Height="20" Margin="0,0,8,0"/>
                         <TextBlock Text="Excel Veri Al"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SidebarButtonStyle}" x:Name="btnDownloadTemplate" Background="#4B5563" Click="OnDownloadTemplateClick" Margin="8,4,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <iconPacks:PackIconMaterial Kind="Download" Width="20" Height="20" Margin="0,0,8,0"/>
+                        <TextBlock Text="Şablon İndir"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -369,6 +374,7 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <TextBlock Text="Okul Adı:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
@@ -398,6 +404,9 @@
                                     <ComboBoxItem Content="Detaylı" Tag="Detailed"/>
                                     <ComboBoxItem Content="Kısa" Tag="Brief"/>
                                 </ComboBox>
+
+                                <TextBlock Text="Seyirci Ekranı:" Grid.Row="6" Grid.Column="0" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Row="6" Grid.Column="1" x:Name="cmbProjectionScreen" Margin="0,4" SelectionChanged="OnProjectionScreenSelectionChanged"/>
                             </Grid>
 
                             <TextBlock Text="Öğretmenler" FontWeight="Bold" Margin="0,20,0,8"/>

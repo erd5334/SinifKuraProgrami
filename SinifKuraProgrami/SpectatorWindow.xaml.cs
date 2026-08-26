@@ -20,6 +20,70 @@ public partial class SpectatorWindow : MetroWindow
         txtRemaining.Visibility = Visibility.Collapsed;
         TryLoadLogo();
     }
+
+    public void ShowOnTargetMonitor(int screenIndex)
+    {
+        try
+        {
+            var screens = System.Windows.Forms.Screen.AllScreens;
+            if (screens.Length == 0)
+            {
+                this.Show();
+                return;
+            }
+
+            System.Windows.Forms.Screen target = screens[0];
+            if (screenIndex >= 0 && screenIndex < screens.Length)
+            {
+                target = screens[screenIndex];
+            }
+            else if (screens.Length > 1)
+            {
+                // Auto: pick first non-primary screen
+                foreach (var screen in screens)
+                {
+                    if (!screen.Primary)
+                    {
+                        target = screen;
+                        break;
+                    }
+                }
+            }
+
+            var workingArea = target.WorkingArea;
+
+            // Get current DPI scaling factors from the main window (which is already loaded)
+            double dpiScaleX = 1.0;
+            double dpiScaleY = 1.0;
+
+            var mainWindow = System.Windows.Application.Current.MainWindow;
+            if (mainWindow != null)
+            {
+                var dpi = VisualTreeHelper.GetDpi(mainWindow);
+                dpiScaleX = dpi.DpiScaleX;
+                dpiScaleY = dpi.DpiScaleY;
+            }
+
+            // Set coordinates in logical (DIP) units by dividing physical pixels by DPI scale
+            this.WindowStartupLocation = WindowStartupLocation.Manual;
+            this.Left = workingArea.Left / dpiScaleX;
+            this.Top = workingArea.Top / dpiScaleY;
+            this.Width = workingArea.Width / dpiScaleX;
+            this.Height = workingArea.Height / dpiScaleY;
+
+            this.WindowStyle = WindowStyle.None;
+            this.Topmost = true;
+
+            // Show in Normal state first, then maximize for perfect borderless
+            this.WindowState = WindowState.Normal;
+            this.Show();
+            this.WindowState = WindowState.Maximized;
+        }
+        catch (Exception)
+        {
+            this.Show();
+        }
+    }
  private void TryLoadLogo()
     {
         try

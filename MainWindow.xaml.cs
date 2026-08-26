@@ -230,6 +230,7 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
     private bool _isCountingDown;
     private System.Threading.CancellationTokenSource? _countdownCts;
     private string? _lastAssignedClassName;
+    private readonly Dictionary<string, string> _precalculatedAssignments = new();
 
     private bool _isDrawing;
     public bool IsDrawing
@@ -247,8 +248,9 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
 
     public MainWindow()
     {
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
         InitializeComponent();
-
+        
         // Öğretmen listesini yükle
         if (_schoolSettings.Teachers != null)
         {
@@ -284,7 +286,7 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
 
         if (_dpReferenceDate != null)
         {
-            _dpReferenceDate.SelectedDate = new DateTime(2025,09,30);
+            _dpReferenceDate.SelectedDate = new DateTime(DateTime.Now.Year, 09, 30);
         }
 
         // Tema seçimlerini varsayılanla başlat
@@ -292,6 +294,38 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
         var accentCmb = (ComboBox?)FindName("cmbAccent");
         if (baseCmb != null && baseCmb.SelectedIndex < 0) baseCmb.SelectedIndex = 0; // Light
         if (accentCmb != null && accentCmb.SelectedIndex < 0) accentCmb.SelectedIndex = 0; // Blue
+
+        // Yansıtma ekranlarını listele
+        var cmbScreen = (ComboBox?)FindName("cmbProjectionScreen");
+        if (cmbScreen != null)
+        {
+            cmbScreen.Items.Clear();
+            var screens = System.Windows.Forms.Screen.AllScreens;
+            cmbScreen.Items.Add(new ComboBoxItem { Content = "Otomatik (İkincil Ekran)", Tag = -1 });
+            for (int i = 0; i < screens.Length; i++)
+            {
+                var s = screens[i];
+                string name = $"Ekran {i + 1} ({s.Bounds.Width}x{s.Bounds.Height} - {(s.Primary ? "Ana Ekran" : "İkincil Ekran")})";
+                cmbScreen.Items.Add(new ComboBoxItem { Content = name, Tag = i });
+            }
+
+            // Seçili olanı ayarla
+            int savedIndex = _schoolSettings.ProjectionScreenIndex;
+            bool found = false;
+            foreach (ComboBoxItem item in cmbScreen.Items)
+            {
+                if (item.Tag is int tagVal && tagVal == savedIndex)
+                {
+                    cmbScreen.SelectedItem = item;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found && cmbScreen.Items.Count > 0)
+            {
+                cmbScreen.SelectedIndex = 0;
+            }
+        }
 
         // Öğrenci listesi değiştikçe üst başlık sayıları ve seyirci ekranı güncellensin
         Students.CollectionChanged += (_, __) => { NotifyStudentCountsChanged(); UpdateSpectatorStats(); };
@@ -375,6 +409,7 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
         public string MeetingLocation { get; set; } = "Konferans Salonu";
         public int DefaultMeetingDaysAfter { get; set; } = 7;
         public string DefaultTemplateName { get; set; } = "Resmi";
+        public int ProjectionScreenIndex { get; set; } = -1;
         public ObservableCollection<TeacherInfo> Teachers { get; set; } = new()
         {
             new TeacherInfo { ClassName = "Anasınıfı A", TeacherName = "Aygün Aydın" },
@@ -581,18 +616,43 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
     private void ImportFromCsv(string path)
     {
         var lines = System.IO.File.ReadAllLines(path);
+        if (lines.Length <= 1)
+        {
+            throw new Exception("CSV dosyasında öğrenci verisi bulunamadı.");
+        }
         Students.Clear();
-        foreach (var line in lines.Skip(1)) // başlık bekleniyor
+        int successCount = 0;
+        int errorCount = 0;
+
+        foreach (var line in lines.Skip(1))
         {
             var parts = line.Split(',');
-            if (parts.Length < 4) continue;
+            if (parts.Length < 4)
+            {
+                parts = line.Split(';');
+                if (parts.Length < 4)
+                {
+                    errorCount++;
+                    continue;
+                }
+            }
             var tc = parts[0].Trim();
             var fullName = parts[1].Trim();
             var birthDateStr = parts[2].Trim();
             var genderStr = parts[3].Trim().ToLowerInvariant();
 
-            if (!DateTime.TryParse(birthDateStr, out var birthDate)) continue;
-            var refDate = _dpReferenceDate?.SelectedDate ?? new DateTime(2025, 9, 30);
+            if (string.IsNullOrWhiteSpace(tc) || string.IsNullOrWhiteSpace(fullName))
+            {
+                errorCount++;
+                continue;
+            }
+
+            if (!DateTime.TryParse(birthDateStr, out var birthDate))
+            {
+                errorCount++;
+                continue;
+            }
+            var refDate = _dpReferenceDate?.SelectedDate ?? new DateTime(DateTime.Now.Year, 9, 30);
             var ageMonths = (int)Math.Floor((refDate - birthDate).TotalDays / 30.4375);
 
             var gender = genderStr switch
@@ -603,18 +663,45 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
             };
 
             Students.Add(new Student { Tc = tc, FullName = fullName, Gender = gender, AgeMonths = ageMonths });
+            successCount++;
         }
         NotifyStudentCountsChanged();
+        if (successCount == 0)
+        {
+            throw new Exception("CSV dosyasındaki hiçbir satır başarıyla okunamadı. Lütfen biçimleri kontrol edin.");
+        }
+        if (errorCount > 0)
+        {
+            MessageBox.Show($"{successCount} öğrenci başarıyla yüklendi. {errorCount} satırda okuma hatası oluştu.", "Bilgi", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void ImportFromXlsx(string path)
     {
         using var workbook = new XLWorkbook(path);
-        var worksheet = workbook.Worksheets.First();
-        var rows = worksheet.RowsUsed().Skip(1); // başlık satırını atla
+        var worksheet = workbook.Worksheets.FirstOrDefault();
+        if (worksheet == null)
+        {
+            throw new Exception("Excel dosyasında geçerli bir çalışma sayfası bulunamadı.");
+        }
+        var rows = worksheet.RowsUsed().ToList();
+        if (rows.Count <= 1)
+        {
+            throw new Exception("Excel dosyasında öğrenci verisi bulunamadı (sadece başlık satırı var veya boş).");
+        }
+
+        // Başlık satırı kontrolü
+        var headers = rows[0];
+        if (headers.CellCount() < 4)
+        {
+            throw new Exception("Excel dosyasında en az 4 sütun bulunmalıdır: TCKN, Ad Soyad, Doğum Tarihi, Cinsiyet");
+        }
 
         Students.Clear();
-        foreach (var row in rows)
+        int successCount = 0;
+        int errorCount = 0;
+
+        foreach (var row in rows.Skip(1))
         {
             try
             {
@@ -623,8 +710,26 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
                 var birthDateStr = row.Cell(3).GetString().Trim();
                 var genderStr = row.Cell(4).GetString().Trim().ToLowerInvariant();
 
-                if (!DateTime.TryParse(birthDateStr, out var birthDate)) continue;
-                var refDate = _dpReferenceDate?.SelectedDate ?? new DateTime(2025, 9, 30);
+                if (string.IsNullOrWhiteSpace(tc) || string.IsNullOrWhiteSpace(fullName))
+                {
+                    errorCount++;
+                    continue;
+                }
+
+                DateTime birthDate;
+                if (!DateTime.TryParse(birthDateStr, out birthDate))
+                {
+                    if (row.Cell(3).DataType == XLDataType.DateTime)
+                    {
+                        birthDate = row.Cell(3).GetDateTime();
+                    }
+                    else
+                    {
+                        errorCount++;
+                        continue;
+                    }
+                }
+                var refDate = _dpReferenceDate?.SelectedDate ?? new DateTime(DateTime.Now.Year, 9, 30);
                 var ageMonths = (int)Math.Floor((refDate - birthDate).TotalDays / 30.4375);
 
                 var gender = genderStr switch
@@ -635,14 +740,22 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
                 };
 
                 Students.Add(new Student { Tc = tc, FullName = fullName, Gender = gender, AgeMonths = ageMonths });
+                successCount++;
             }
             catch (Exception)
             {
-                // Hatalı satırları atla
-                continue;
+                errorCount++;
             }
         }
         NotifyStudentCountsChanged();
+        if (successCount == 0)
+        {
+            throw new Exception("Excel dosyasındaki hiçbir satır başarıyla okunamadı. Lütfen biçimleri kontrol edin.");
+        }
+        if (errorCount > 0)
+        {
+            MessageBox.Show($"{successCount} öğrenci başarıyla yüklendi. {errorCount} satırda okuma hatası oluştu.", "Bilgi", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void Resequence()
@@ -699,6 +812,7 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
         }
 
         BuildClassGroups();
+        PreCalculateOptimalAssignments();
         UpdateSpectatorStats();
         if (_btnStart != null) _btnStart.IsEnabled = false;
         if (_btnStop != null) _btnStop.IsEnabled = true;
@@ -1027,7 +1141,14 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
     {
         if (Classes.Count == 0) return null;
 
-        // Pinned kuralı
+        // Önceden hesaplanmış küresel optimizasyon sonucunu kullan
+        if (_precalculatedAssignments.TryGetValue(student.Tc, out var className))
+        {
+            var cls = Classes.FirstOrDefault(c => string.Equals(c.Name, className, StringComparison.OrdinalIgnoreCase));
+            if (cls != null) return cls;
+        }
+
+        // Pinned kuralı (Fallback durumunda kullanılmak üzere)
         var pin = _constraints?.Pins.FirstOrDefault(p => p.Tc == student.Tc);
         if (pin != null)
         {
@@ -1238,8 +1359,7 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
         if (_spectator == null)
         {
             _spectator = new SpectatorWindow();
-            _spectator.WindowState = WindowState.Maximized;
-            _spectator.Show();
+            _spectator.ShowOnTargetMonitor(_schoolSettings.ProjectionScreenIndex);
             // Kura durumuna göre ekranı hazırla
             if (IsDrawing)
             {
@@ -1352,6 +1472,62 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
         }
         catch { /* ignore */ }
     }
+
+    private void OnProjectionScreenSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var cmbScreen = (ComboBox?)FindName("cmbProjectionScreen");
+        if (cmbScreen?.SelectedItem is ComboBoxItem item && item.Tag is int idx)
+        {
+            _schoolSettings.ProjectionScreenIndex = idx;
+            _schoolSettings.Save();
+            
+            // Eğer seyirci ekranı açıksa konumunu güncelle
+            if (_spectator != null)
+            {
+                _spectator.ShowOnTargetMonitor(idx);
+            }
+        }
+    }
+
+    private void OnDownloadTemplateClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "Excel Dosyası|*.xlsx",
+            FileName = "ornek_ogrenci_listesi.xlsx"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            using var workbook = new XLWorkbook();
+            var ws = workbook.Worksheets.Add("Öğrenci Listesi");
+            ws.Cell(1, 1).Value = "TCKN";
+            ws.Cell(1, 2).Value = "Ad Soyad";
+            ws.Cell(1, 3).Value = "Doğum Tarihi";
+            ws.Cell(1, 4).Value = "Cinsiyet";
+
+            // Örnek satır ekle
+            ws.Cell(2, 1).Value = "11111111111";
+            ws.Cell(2, 2).Value = "Ahmet Yılmaz";
+            ws.Cell(2, 3).Value = "2020-05-15";
+            ws.Cell(2, 4).Value = "Erkek";
+
+            ws.Cell(3, 1).Value = "22222222222";
+            ws.Cell(3, 2).Value = "Zeynep Kaya";
+            ws.Cell(3, 3).Value = "2020-08-20";
+            ws.Cell(3, 4).Value = "Kız";
+
+            ws.Columns().AdjustToContents();
+            workbook.SaveAs(dlg.FileName);
+            MessageBox.Show("Örnek şablon Excel dosyası başarıyla kaydedildi.", "Bilgi", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Şablon kaydedilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void OnAddTeacherClick(object sender, RoutedEventArgs e)
     {
         var teacher = new TeacherInfo();
@@ -1969,6 +2145,268 @@ Sınıf öğretmeni {TeacherName}
 
         editorDlg.Content = mainPanel;
         editorDlg.ShowDialog();
+    }
+
+    private void PreCalculateOptimalAssignments()
+    {
+        _precalculatedAssignments.Clear();
+        if (Students.Count == 0 || Classes.Count == 0) return;
+
+        var remainingStudents = Students.ToList();
+        var classList = Classes.ToList();
+        int studentCount = remainingStudents.Count;
+        int classCount = classList.Count;
+
+        int[] state = new int[studentCount];
+        bool[] isPinned = new bool[studentCount];
+
+        for (int i = 0; i < studentCount; i++)
+        {
+            var student = remainingStudents[i];
+            var pin = _constraints?.Pins.FirstOrDefault(p => p.Tc == student.Tc);
+            if (pin != null)
+            {
+                var targetClass = classList.FirstOrDefault(c => string.Equals(c.Name, pin.ClassName, StringComparison.OrdinalIgnoreCase));
+                if (targetClass != null)
+                {
+                    state[i] = classList.IndexOf(targetClass);
+                    isPinned[i] = true;
+                    continue;
+                }
+            }
+            state[i] = _random.Next(classCount);
+        }
+
+        int totalMale = remainingStudents.Count(s => s.Gender == Gender.Male) + classList.Sum(c => c.MaleCount);
+        int totalFemale = remainingStudents.Count(s => s.Gender == Gender.Female) + classList.Sum(c => c.FemaleCount);
+        int totalAll = remainingStudents.Count + classList.Sum(c => c.Members.Count);
+        double targetMalePerClass = (double)totalMale / classCount;
+        double targetFemalePerClass = (double)totalFemale / classCount;
+        double targetSizePerClass = (double)totalAll / classCount;
+
+        double allMembersAgeSum = remainingStudents.Sum(s => s.AgeMonths) + classList.Sum(c => c.Members.Sum(m => m.AgeMonths));
+        double globalAvgAge = totalAll > 0 ? allMembersAgeSum / totalAll : 0;
+
+        double temp = 100.0;
+        double coolingRate = 0.9995;
+        double minTemp = 0.01;
+        int maxIterations = 20000;
+
+        int[] classMaleCount = new int[classCount];
+        int[] classFemaleCount = new int[classCount];
+        int[] classSize = new int[classCount];
+        double[] classAgeSum = new double[classCount];
+
+        for (int c = 0; c < classCount; c++)
+        {
+            classMaleCount[c] = classList[c].MaleCount;
+            classFemaleCount[c] = classList[c].FemaleCount;
+            classSize[c] = classList[c].Members.Count;
+            classAgeSum[c] = classList[c].Members.Sum(m => m.AgeMonths);
+        }
+
+        for (int i = 0; i < studentCount; i++)
+        {
+            int c = state[i];
+            var student = remainingStudents[i];
+            classSize[c]++;
+            if (student.Gender == Gender.Male) classMaleCount[c]++;
+            else if (student.Gender == Gender.Female) classFemaleCount[c]++;
+            classAgeSum[c] += student.AgeMonths;
+        }
+
+        double CalculateCost(int[] currentState, int[] cMale, int[] cFemale, int[] cSize, double[] cAgeSum)
+        {
+            double cost = 0.0;
+
+            for (int c = 0; c < classCount; c++)
+            {
+                double maleDiff = cMale[c] - targetMalePerClass;
+                double femaleDiff = cFemale[c] - targetFemalePerClass;
+                cost += (maleDiff * maleDiff + femaleDiff * femaleDiff) * GenderWeight * 100.0;
+
+                double sizeDiff = cSize[c] - targetSizePerClass;
+                cost += (sizeDiff * sizeDiff) * SizeWeight * 150.0;
+
+                double avgAge = cSize[c] > 0 ? cAgeSum[c] / cSize[c] : globalAvgAge;
+                double ageDiff = avgAge - globalAvgAge;
+                cost += (ageDiff * ageDiff) * AgeWeight * 50.0;
+            }
+
+            for (int i = 0; i < studentCount; i++)
+            {
+                var student = remainingStudents[i];
+                int c = currentState[i];
+                var cls = classList[c];
+
+                var pin = _constraints?.Pins.FirstOrDefault(p => p.Tc == student.Tc);
+                if (pin != null && !string.Equals(pin.ClassName, cls.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    cost += 10000000.0;
+                }
+
+                var pref = _constraints?.Preferences.FirstOrDefault(p => p.Tc == student.Tc);
+                if (pref != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(pref.PreferClass))
+                    {
+                        if (string.Equals(pref.PreferClass, cls.Name, StringComparison.OrdinalIgnoreCase))
+                            cost -= Math.Abs(pref.Weight) * PreferenceWeight * 200.0;
+                        else
+                            cost += Math.Abs(pref.Weight) * PreferenceWeight * 100.0;
+                    }
+                    if (pref.AvoidClasses != null && pref.AvoidClasses.Any(an => string.Equals(an, cls.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        cost += Math.Abs(pref.Weight) * PreferenceWeight * 300.0;
+                    }
+                }
+            }
+
+            if (_constraints?.GroupLimits != null)
+            {
+                foreach (var gl in _constraints.GroupLimits)
+                {
+                    for (int c = 0; c < classCount; c++)
+                    {
+                        int count = 0;
+                        for (int i = 0; i < studentCount; i++)
+                        {
+                            if (currentState[i] == c && gl.Tcs.Contains(remainingStudents[i].Tc))
+                            {
+                                count++;
+                            }
+                        }
+                        count += classList[c].Members.Count(m => gl.Tcs.Contains(m.Tc));
+
+                        if (count > gl.MaxPerClass)
+                        {
+                            cost += (count - gl.MaxPerClass) * 100000.0;
+                        }
+                    }
+                }
+            }
+
+            if (_constraints?.Siblings != null)
+            {
+                foreach (var grp in _constraints.Siblings)
+                {
+                    for (int c = 0; c < classCount; c++)
+                    {
+                        int count = 0;
+                        for (int i = 0; i < studentCount; i++)
+                        {
+                            if (currentState[i] == c && grp.Contains(remainingStudents[i].Tc))
+                            {
+                                count++;
+                            }
+                        }
+                        count += classList[c].Members.Count(m => grp.Contains(m.Tc));
+
+                        if (count > 1)
+                        {
+                            cost += (count - 1) * 50000.0 * PreferenceWeight;
+                        }
+                    }
+                }
+            }
+
+            return cost;
+        }
+
+        double currentCost = CalculateCost(state, classMaleCount, classFemaleCount, classSize, classAgeSum);
+        int[] bestState = (int[])state.Clone();
+        double bestCost = currentCost;
+
+        for (int iter = 0; iter < maxIterations && temp > minTemp; iter++)
+        {
+            int studentIdx = _random.Next(studentCount);
+            int attempts = 0;
+            while (isPinned[studentIdx] && attempts < 10)
+            {
+                studentIdx = _random.Next(studentCount);
+                attempts++;
+            }
+            if (isPinned[studentIdx]) continue;
+
+            var student = remainingStudents[studentIdx];
+            int oldClass = state[studentIdx];
+            int newClass = _random.Next(classCount);
+            while (newClass == oldClass && classCount > 1)
+            {
+                newClass = _random.Next(classCount);
+            }
+
+            state[studentIdx] = newClass;
+
+            classSize[oldClass]--;
+            classSize[newClass]++;
+            if (student.Gender == Gender.Male)
+            {
+                classMaleCount[oldClass]--;
+                classMaleCount[newClass]++;
+            }
+            else if (student.Gender == Gender.Female)
+            {
+                classFemaleCount[oldClass]--;
+                classFemaleCount[newClass]++;
+            }
+            classAgeSum[oldClass] -= student.AgeMonths;
+            classAgeSum[newClass] += student.AgeMonths;
+
+            double newCost = CalculateCost(state, classMaleCount, classFemaleCount, classSize, classAgeSum);
+            double diff = newCost - currentCost;
+
+            bool accept = false;
+            if (diff < 0)
+            {
+                accept = true;
+            }
+            else
+            {
+                double prob = Math.Exp(-diff / temp);
+                if (_random.NextDouble() < prob)
+                {
+                    accept = true;
+                }
+            }
+
+            if (accept)
+            {
+                currentCost = newCost;
+                if (newCost < bestCost)
+                {
+                    bestCost = newCost;
+                    bestState = (int[])state.Clone();
+                }
+            }
+            else
+            {
+                state[studentIdx] = oldClass;
+                classSize[oldClass]++;
+                classSize[newClass]--;
+                if (student.Gender == Gender.Male)
+                {
+                    classMaleCount[oldClass]++;
+                    classMaleCount[newClass]--;
+                }
+                else if (student.Gender == Gender.Female)
+                {
+                    classFemaleCount[oldClass]++;
+                    classFemaleCount[newClass]--;
+                }
+                classAgeSum[oldClass] += student.AgeMonths;
+                classAgeSum[newClass] -= student.AgeMonths;
+            }
+
+            temp *= coolingRate;
+        }
+
+        for (int i = 0; i < studentCount; i++)
+        {
+            var student = remainingStudents[i];
+            var targetClass = classList[bestState[i]];
+            _precalculatedAssignments[student.Tc] = targetClass.Name;
+        }
     }
 
 }
