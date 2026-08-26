@@ -12,13 +12,18 @@ namespace SinifKuraProgrami;
 
 public partial class SpectatorWindow : MetroWindow
 {
-    public SpectatorWindow()
+    public SpectatorWindow(SchoolSettings? settings = null)
     {
         InitializeComponent();
-        txtWelcome.Text = "ÇAY İLKOKULU\n2025-2026 Eğitim Öğretim Yılı\nAnasınıfı Şube Belirleme Kurasına Hoş Geldiniz.\nKura Çekimi Birazdan Başlayacaktır.";
+        SetSchoolSettings(settings ?? SchoolSettings.Load());
         txtDrawn.Visibility = Visibility.Collapsed;
         txtRemaining.Visibility = Visibility.Collapsed;
         TryLoadLogo();
+    }
+
+    public void SetSchoolSettings(SchoolSettings settings)
+    {
+        txtWelcome.Text = settings.GetEffectiveWelcomeMessage();
     }
 
     public void ShowOnTargetMonitor(int screenIndex)
@@ -84,41 +89,53 @@ public partial class SpectatorWindow : MetroWindow
             this.Show();
         }
     }
- private void TryLoadLogo()
+    private void TryLoadLogo()
     {
-        try
+        string[] resourcePaths = { "pack://application:,,,/Assets/logo.png", "pack://application:,,,/logo.png" };
+        foreach (var uriStr in resourcePaths)
         {
-            // Önce Resource (Build Action: Resource) dene
-            var resourceUri = new Uri("pack://application:,,,/Assets/logo.png", UriKind.Absolute);
-            var streamInfo = Application.GetResourceStream(resourceUri);
-            if (streamInfo != null)
+            try
             {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.StreamSource = streamInfo.Stream;
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.EndInit();
-                logoImage.Source = bmp;
-                logoImage.Visibility = Visibility.Visible;
-                return;
+                var resourceUri = new Uri(uriStr, UriKind.Absolute);
+                var streamInfo = Application.GetResourceStream(resourceUri);
+                if (streamInfo != null)
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.StreamSource = streamInfo.Stream;
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    logoImage.Source = bmp;
+                    logoImage.Visibility = Visibility.Visible;
+                    return;
+                }
             }
+            catch { }
         }
-        catch { /* ignore */ }
 
-        try
+        string[] filePaths = {
+            System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png"),
+            System.IO.Path.Combine(AppContext.BaseDirectory, "logo.png")
+        };
+        foreach (var path in filePaths)
         {
-            // Çıkış klasörü (Build Action: Content, Copy to Output: Copy always/if newer)
-            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png");
-            if (File.Exists(path))
+            try
             {
-                logoImage.Source = new BitmapImage(new Uri(path));
-                logoImage.Visibility = Visibility.Visible;
-                return;
+                if (File.Exists(path))
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.UriSource = new Uri(path, UriKind.Absolute);
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    logoImage.Source = bmp;
+                    logoImage.Visibility = Visibility.Visible;
+                    return;
+                }
             }
+            catch { }
         }
-        catch { /* ignore */ }
 
-        // Bulunamazsa gizle
         logoImage.Visibility = Visibility.Collapsed;
     }
 

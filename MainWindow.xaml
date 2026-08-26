@@ -375,38 +375,46 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <TextBlock Text="Okul Adı:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
                                 <TextBox Text="{Binding SchoolName}" Grid.Row="0" Grid.Column="1" Margin="0,4"/>
 
-                                <TextBlock Text="Müdür Adı:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center"/>
-                                <TextBox Text="{Binding PrincipalName}" Grid.Row="1" Grid.Column="1" Margin="0,4"/>
+                                <TextBlock Text="Eğitim Öğretim Yılı:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center"/>
+                                <TextBox Text="{Binding AcademicYear}" Grid.Row="1" Grid.Column="1" Margin="0,4" ToolTip="Boş bırakılırsa bulunulan yıla göre otomatik hesaplanır (Örn: 2026-2027)"/>
 
-                                <TextBlock Text="Öğretmen Ünvanı:" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center"/>
-                                <TextBox Text="{Binding TeacherTitle}" Grid.Row="2" Grid.Column="1" Margin="0,4"/>
+                                <TextBlock Text="Müdür Adı:" Grid.Row="2" Grid.Column="0" VerticalAlignment="Center"/>
+                                <TextBox Text="{Binding PrincipalName}" Grid.Row="2" Grid.Column="1" Margin="0,4"/>
 
-                                <TextBlock Text="Toplantı Yeri:" Grid.Row="3" Grid.Column="0" VerticalAlignment="Center"/>
-                                <TextBox Text="{Binding MeetingLocation}" Grid.Row="3" Grid.Column="1" Margin="0,4"/>
+                                <TextBlock Text="Öğretmen Ünvanı:" Grid.Row="3" Grid.Column="0" VerticalAlignment="Center"/>
+                                <TextBox Text="{Binding TeacherTitle}" Grid.Row="3" Grid.Column="1" Margin="0,4"/>
 
-                                <TextBlock Text="Toplantı Günü:" Grid.Row="4" Grid.Column="0" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,4">
+                                <TextBlock Text="Toplantı Yeri:" Grid.Row="4" Grid.Column="0" VerticalAlignment="Center"/>
+                                <TextBox Text="{Binding MeetingLocation}" Grid.Row="4" Grid.Column="1" Margin="0,4"/>
+
+                                <TextBlock Text="Toplantı Günü:" Grid.Row="5" Grid.Column="0" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,4">
                                     <TextBox Text="{Binding DefaultMeetingDaysAfter}" Width="60"/>
                                     <TextBlock Text=" gün sonra" VerticalAlignment="Center" Margin="4,0"/>
                                 </StackPanel>
 
-                                <TextBlock Text="Varsayılan Şablon:" Grid.Row="5" Grid.Column="0" VerticalAlignment="Center"/>
-                                <ComboBox Grid.Row="5" Grid.Column="1" Margin="0,4" 
-                                         SelectedValue="{Binding DefaultTemplate}"
+                                <TextBlock Text="Varsayılan Şablon:" Grid.Row="6" Grid.Column="0" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Row="6" Grid.Column="1" Margin="0,4" 
+                                         SelectedValue="{Binding DefaultTemplateName}"
                                          SelectedValuePath="Tag">
-                                    <ComboBoxItem Content="Resmi" Tag="Formal"/>
-                                    <ComboBoxItem Content="Samimi" Tag="Friendly"/>
-                                    <ComboBoxItem Content="Detaylı" Tag="Detailed"/>
-                                    <ComboBoxItem Content="Kısa" Tag="Brief"/>
+                                    <ComboBoxItem Content="Resmi" Tag="Resmi"/>
+                                    <ComboBoxItem Content="Samimi" Tag="Samimi"/>
+                                    <ComboBoxItem Content="Detaylı" Tag="Detaylı"/>
+                                    <ComboBoxItem Content="Kısa" Tag="Kısa"/>
                                 </ComboBox>
 
-                                <TextBlock Text="Seyirci Ekranı:" Grid.Row="6" Grid.Column="0" VerticalAlignment="Center"/>
-                                <ComboBox Grid.Row="6" Grid.Column="1" x:Name="cmbProjectionScreen" Margin="0,4" SelectionChanged="OnProjectionScreenSelectionChanged"/>
+                                <TextBlock Text="Seyirci Ekranı:" Grid.Row="7" Grid.Column="0" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Row="7" Grid.Column="1" x:Name="cmbProjectionScreen" Margin="0,4" SelectionChanged="OnProjectionScreenSelectionChanged"/>
+
+                                <TextBlock Text="Karşılama Metni:" Grid.Row="8" Grid.Column="0" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <TextBox Text="{Binding WelcomeMessage}" Grid.Row="8" Grid.Column="1" Margin="0,4" Height="60" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="Boş bırakılırsa varsayılan metin gösterilir. {OkulAdi} ve {EgitimYili} değişkenlerini kullanabilirsiniz."/>
                             </Grid>
 
                             <TextBlock Text="Öğretmenler" FontWeight="Bold" Margin="0,20,0,8"/>

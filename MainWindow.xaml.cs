@@ -117,6 +117,97 @@ public sealed class ConstraintConfig
     public List<List<string>> Siblings { get; set; } = new(); // aynı listedekiler aynı sınıfa düşmesin
 }
 
+public sealed class TeacherInfo
+{
+    public string ClassName { get; set; } = string.Empty;
+    public string TeacherName { get; set; } = string.Empty;
+}
+
+public sealed class SchoolSettings
+{
+    public string SchoolName { get; set; } = "ÇAY İLKOKULU";
+    public string PrincipalName { get; set; } = "Okul Müdürü";
+    public string TeacherTitle { get; set; } = "Sınıf Öğretmeni";
+    public string MeetingLocation { get; set; } = "Konferans Salonu";
+    public int DefaultMeetingDaysAfter { get; set; } = 7;
+    public string DefaultTemplateName { get; set; } = "Resmi";
+    public int ProjectionScreenIndex { get; set; } = -1;
+    public string AcademicYear { get; set; } = string.Empty;
+    public string WelcomeMessage { get; set; } = string.Empty;
+
+    public ObservableCollection<TeacherInfo> Teachers { get; set; } = new()
+    {
+        new TeacherInfo { ClassName = "Anasınıfı A", TeacherName = "Aygün Aydın" },
+        new TeacherInfo { ClassName = "Anasınıfı B", TeacherName = "Emine Barış" },
+        new TeacherInfo { ClassName = "Anasınıfı C", TeacherName = "Nevin Şengül Topal" },
+        new TeacherInfo { ClassName = "Anasınıfı D", TeacherName = "Vildan Hacıoğlu" }
+    };
+
+    public string GetEffectiveAcademicYear()
+    {
+        if (!string.IsNullOrWhiteSpace(AcademicYear))
+            return AcademicYear.Trim();
+
+        var now = DateTime.Now;
+        int startYear = now.Month >= 6 ? now.Year : now.Year - 1;
+        return $"{startYear}-{startYear + 1}";
+    }
+
+    public string GetEffectiveWelcomeMessage()
+    {
+        string schoolName = string.IsNullOrWhiteSpace(SchoolName) ? "OKUL ADI" : SchoolName.Trim();
+        string academicYear = GetEffectiveAcademicYear();
+
+        if (!string.IsNullOrWhiteSpace(WelcomeMessage))
+        {
+            return WelcomeMessage
+                .Replace("{OkulAdi}", schoolName)
+                .Replace("{EgitimYili}", academicYear);
+        }
+
+        return $"{schoolName}\n{academicYear} Eğitim Öğretim Yılı\nŞube Belirleme Kurasına Hoş Geldiniz.\nKura Çekimi Birazdan Başlayacaktır.";
+    }
+
+    public static SchoolSettings Load()
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "okul_ayarlar.json");
+            if (System.IO.File.Exists(path))
+            {
+                var json = System.IO.File.ReadAllText(path);
+                var settings = System.Text.Json.JsonSerializer.Deserialize<SchoolSettings>(json) ?? new SchoolSettings();
+                if (settings.Teachers == null)
+                {
+                    settings.Teachers = new ObservableCollection<TeacherInfo>();
+                }
+                else if (settings.Teachers is not ObservableCollection<TeacherInfo>)
+                {
+                    var list = settings.Teachers.ToList();
+                    settings.Teachers = new ObservableCollection<TeacherInfo>(list);
+                }
+                return settings;
+            }
+        }
+        catch { }
+        return new SchoolSettings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "okul_ayarlar.json");
+            var json = System.Text.Json.JsonSerializer.Serialize(this, new System.Text.Json.JsonSerializerOptions { 
+                WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            });
+            System.IO.File.WriteAllText(path, json);
+        }
+        catch { }
+    }
+}
+
 /// <summary>
 /// Interaction logic for MainWindow.xaml
 /// </summary>
@@ -223,6 +314,18 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
     {
         get => _schoolSettings.DefaultTemplateName;
         set { _schoolSettings.DefaultTemplateName = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DefaultTemplateName))); }
+    }
+
+    public string AcademicYear
+    {
+        get => _schoolSettings.AcademicYear;
+        set { _schoolSettings.AcademicYear = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AcademicYear))); }
+    }
+
+    public string WelcomeMessage
+    {
+        get => _schoolSettings.WelcomeMessage;
+        set { _schoolSettings.WelcomeMessage = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WelcomeMessage))); }
     }
 
     // Seyirci penceresi
@@ -394,70 +497,6 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
     }
 
 
-
-    public sealed class TeacherInfo
-    {
-        public string ClassName { get; set; } = string.Empty;
-        public string TeacherName { get; set; } = string.Empty;
-    }
-
-    public sealed class SchoolSettings
-    {
-        public string SchoolName { get; set; } = "ÇAY İLKOKULU";
-        public string PrincipalName { get; set; } = "Okul Müdürü";
-        public string TeacherTitle { get; set; } = "Sınıf Öğretmeni";
-        public string MeetingLocation { get; set; } = "Konferans Salonu";
-        public int DefaultMeetingDaysAfter { get; set; } = 7;
-        public string DefaultTemplateName { get; set; } = "Resmi";
-        public int ProjectionScreenIndex { get; set; } = -1;
-        public ObservableCollection<TeacherInfo> Teachers { get; set; } = new()
-        {
-            new TeacherInfo { ClassName = "Anasınıfı A", TeacherName = "Aygün Aydın" },
-            new TeacherInfo { ClassName = "Anasınıfı B", TeacherName = "Emine Barış" },
-            new TeacherInfo { ClassName = "Anasınıfı C", TeacherName = "Nevin Şengül Topal" },
-            new TeacherInfo { ClassName = "Anasınıfı D", TeacherName = "Vildan Hacıoğlu" }
-        };
-
-        public static SchoolSettings Load()
-        {
-            try
-            {
-                var path = System.IO.Path.Combine(AppContext.BaseDirectory, "okul_ayarlar.json");
-                if (System.IO.File.Exists(path))
-                {
-                    var json = System.IO.File.ReadAllText(path);
-                    var settings = System.Text.Json.JsonSerializer.Deserialize<SchoolSettings>(json) ?? new SchoolSettings();
-                    // Öğretmen listesini ObservableCollection'a dönüştür
-                    if (settings.Teachers == null)
-                    {
-                        settings.Teachers = new ObservableCollection<TeacherInfo>();
-                    }
-                    else if (settings.Teachers is not ObservableCollection<TeacherInfo>)
-                    {
-                        var list = settings.Teachers.ToList();
-                        settings.Teachers = new ObservableCollection<TeacherInfo>(list);
-                    }
-                    return settings;
-                }
-            }
-            catch { }
-            return new SchoolSettings();
-        }
-
-        public void Save()
-        {
-            try
-            {
-                var path = System.IO.Path.Combine(AppContext.BaseDirectory, "okul_ayarlar.json");
-                var json = System.Text.Json.JsonSerializer.Serialize(this, new System.Text.Json.JsonSerializerOptions { 
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                });
-                System.IO.File.WriteAllText(path, json);
-            }
-            catch { }
-        }
-    }
 
     public sealed class ParentLetter
     {
@@ -1358,7 +1397,7 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
     {
         if (_spectator == null)
         {
-            _spectator = new SpectatorWindow();
+            _spectator = new SpectatorWindow(_schoolSettings);
             _spectator.ShowOnTargetMonitor(_schoolSettings.ProjectionScreenIndex);
             // Kura durumuna göre ekranı hazırla
             if (IsDrawing)
@@ -1560,6 +1599,10 @@ public partial class MainWindow : MetroWindow, INotifyPropertyChanged
             // EditableTeachers'dan _schoolSettings.Teachers'a kopyala
             _schoolSettings.Teachers = new ObservableCollection<TeacherInfo>(EditableTeachers);
             _schoolSettings.Save();
+            if (_spectator != null)
+            {
+                _spectator.SetSchoolSettings(_schoolSettings);
+            }
             MessageBox.Show("Okul ayarları kaydedildi.");
         }
         catch (Exception ex)
